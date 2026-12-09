@@ -370,7 +370,7 @@ function renderQueue(){
   ul.innerHTML = Q.map((it, i) =>
     '<li data-i="' + i + '"><span class="t">' + esc(fmtTime(it.at)) + '</span>' +
     '<span class="n">' + esc(it.text) + '</span>' +
-    '<span class="b' + (it.ok ? '' : ' p') + '">' + (it.ok ? 'اتقال' : 'مستني رصيد') + '</span></li>'
+    '<span class="b' + (it.ok || it.r === 'playback' ? '' : ' p') + '">' + (it.ok ? 'اتقال' : (it.r === 'playback' ? 'اضغط تاني' : 'مستني رصيد')) + '</span></li>'
   ).join('');
   ul.querySelectorAll('li').forEach(li => li.addEventListener('click', () => {
     const it = Q[+li.dataset.i]; if (!it) return;
@@ -398,11 +398,16 @@ async function announceText(text, opts){
   if (res.ok){
     $('miss').hidden = true;
     setBubble(t, res.source === 'cache' ? 'اتقال من بنك الأصوات' : 'اتولد دلوقتي', false);
-    Q.unshift({text:t, at:Date.now(), ok:true});
+    Q.unshift({text:t, at:Date.now(), ok:true, r:''});
+  } else if (res.reason === 'playback'){
+    /* المتصفح منع التشغيل — المقطع موجود، محتاج ضغطة تانية */
+    setBubble(t, 'اضغط «نادي» تاني عشان الصوت يشتغل', false);
+    $('miss').hidden = true;
+    Q.unshift({text:t, at:Date.now(), ok:false, r:'playback'});
   } else if (res.reason !== 'empty'){
     setBubble(t, 'مستني رصيد', false);
     showMiss(t, res.reason);
-    Q.unshift({text:t, at:Date.now(), ok:false});
+    Q.unshift({text:t, at:Date.now(), ok:false, r:res.reason||''});
   }
   Q = Q.slice(0, Q_MAX);
   saveQ(); renderQueue();
