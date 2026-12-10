@@ -185,8 +185,9 @@ body.embed .miss{margin-top:10px}
 
 <div class="modal" id="mSet"><div class="box" id="setBox"></div></div>
 
-<script src="bank-1.js"></script>
-<script src="bank-2.js"></script>
+<script>window.MOUNADI_BANK_BASE="https://fast-menuxpress.github.io/cafe-cashier-demo/bank/";</script>
+<script src="https://fast-menuxpress.github.io/cafe-cashier-demo/bank/idx.js"></script>
+<script src="announcer.js"></script>
 <script>
 "use strict";
 /* =====================================================================
@@ -196,61 +197,27 @@ body.embed .miss{margin-top:10px}
    من غير أي تغيير في الواجهة.
    ===================================================================== */
 const Engine = (() => {
+  /* المحرك بقى مشترك مع صفحة الكاشير (announcer.js + بنك bank/idx.js).
+     هنا الواجهة اللي الصفحة بتستخدمها، والتوليد المباشر لما النص مش في البنك. */
   const VOICE = 'ar-eg-concierge-4';
-  const PROXY = 'https://mounadi-tts.mohamednnaser54.workers.dev';              // ← رابط الـ Worker بكرة (فاضي = التوليد مقفول)
-  let bank = new Map();
-  let list = [];
+  const PROXY = 'https://mounadi-tts.mohamednnaser54.workers.dev';   /* فاضي = التوليد مقفول */
+  const KEY = 'b4869322b81434c4f9243a8183906bd8';
   let audio = null;
   let volume = 1;
   let busy = false;
 
   function normalize(s){
-    return String(s == null ? '' : s)
-      .replace(/[\u0610-\u061A\u064B-\u0652\u0670\u0640\u06D6-\u06ED]/g, '') // تشكيل وتطويل
-      .replace(/[أإآٱ]/g, 'ا')
-      .replace(/ى/g, 'ي')
-      .replace(/ة/g, 'ه')
-      .replace(/ؤ/g, 'و')
-      .replace(/ئ/g, 'ي')
-      .replace(/[^\p{L}\p{N}]+/gu, ' ')
-      .trim().replace(/\s+/g, ' ')
-      .toLowerCase();
+    return window.Announcer ? Announcer.normalize(s) : String(s == null ? '' : s).trim().toLowerCase();
   }
-
-  async function load(){
-    /* 1) البنك المدمج (bank-1.js / bank-2.js) */
-    if (Array.isArray(window.BANK) && window.BANK.length){
-      list = window.BANK.filter(c => c && c.text && c.src)
-                       .map(c => ({...c, file: c.src, key: normalize(c.text)}));
-      bank = new Map();
-      for (const c of list) if (c.key && !bank.has(c.key)) bank.set(c.key, c);
-      return list.length;
-    }
-    /* 2) مانيفست ملفات منفصلة (لو رجعنا لملفات mp3) */
-    try {
-      const r = await fetch('clips/manifest.json', {cache:'no-cache'});
-      if (!r.ok) throw new Error('manifest ' + r.status);
-      const m = await r.json();
-      const arr = Array.isArray(m) ? m : (m.clips || m.items || m.entries || []);
-      list = arr.filter(c => c && c.text && (c.file || (c.parts && c.parts.length)))
-                 .map(c => ({...c, key: normalize(c.text)}));
-      bank = new Map();
-      for (const c of list) if (c.key && !bank.has(c.key)) bank.set(c.key, c);
-    } catch (e) {
-      bank = new Map(); list = [];
-    }
-    return list.length;
-  }
-
-  function lookup(text){ return bank.get(normalize(text)) || null; }
 
   function stop(){
     if (audio) { try { audio.pause(); } catch(e){} audio = null; }
+    if (window.Announcer) { try { Announcer.stop(); } catch(e){} }
   }
 
-  function playFile(file){
+  function playUrl(url){
     return new Promise((resolve, reject) => {
-      const a = new Audio(file);
+      const a = new Audio(url);
       a.preload = 'auto';
       a.volume = volume;
       audio = a;
@@ -261,49 +228,53 @@ const Engine = (() => {
     });
   }
 
-  /* نقطة الدخول الوحيدة */
+  function count(){ return window.Announcer ? Announcer.count : 0; }
+
+  /* الفهرس بيتحمّل مع الصفحة، والأجزاء (مقاطع/أرقام/أسماء) بتتحمّل في الخلفية */
+  async function load(){
+    if (window.Announcer) { try { Announcer.preload(); } catch(e){} }
+    return count();
+  }
+
+  /* نقطة الدخول الوحيدة: بنك الأصوات الأول، وبعده التوليد المباشر */
   async function say(text){
     const clean = String(text == null ? '' : text).trim();
     if (!clean) return {ok:false, reason:'empty', text:clean};
     if (busy) stop();
-    const hit = lookup(clean);
-    if (hit){
+    if (window.Announcer){
       busy = true;
-      stop();
-      try {
-        const files = (hit.parts && hit.parts.length) ? hit.parts : [hit.file];
-        for (const f of files) await playFile(f);
-        return {ok:true, source:'cache', text:clean, ms:hit.ms || 0, id:hit.id || ''};
-      } catch (e){
-        return {ok:false, reason:'playback', text:clean};
-      } finally { busy = false; }
+      let res = null;
+      try { res = await Announcer.say(clean); } catch(e) { res = {ok:false, reason:'playback', text:clean}; }
+      finally { busy = false; }
+      if (res && res.ok) return res;
+      if (res && (res.reason === 'aborted' || res.reason === 'playback')) return res;
     }
-    /* ↓↓↓ مكان التوليد المباشر بكرة — بيتغيّر هنا وبس ↓↓↓ */
     if (PROXY){
       try {
-        const r = await fetch(PROXY, {method:'POST', headers:{'Content-Type':'application/json','X-Mounadi-Key':'b4869322b81434c4f9243a8183906bd8'}, body: JSON.stringify({t: clean})}).catch(() => ({ok:false, status:0}));        if (r.ok){
+        const r = await fetch(PROXY, {method:'POST', headers:{'Content-Type':'application/json','X-Mounadi-Key':KEY}, body: JSON.stringify({t: clean})}).catch(() => ({ok:false, status:0}));
+        if (r.ok){
           const blob = await r.blob();
-          const url = URL.createObjectURL(blob);
           busy = true;
-          try { await playFile(url); } finally { busy = false; }
+          try { await playUrl(URL.createObjectURL(blob)); } finally { busy = false; }
           return {ok:true, source:'live', text:clean};
         }
         if (r.status === 429) return {ok:false, reason:'quota', text:clean};
-        return {ok:false, reason:(r.status === 0 ? 'offline' : 'proxy'), text:clean, status:r.status};      } catch (e){
-        return {ok:false, reason:'playback', text:clean};      }
+        return {ok:false, reason:(r.status === 0 ? 'offline' : 'proxy'), text:clean, status:r.status};
+      } catch (e){
+        return {ok:false, reason:'playback', text:clean};
+      }
     }
-    /* ↑↑↑ */
     return {ok:false, reason:'miss', text:clean};
   }
 
   return {
     VOICE,
-    say, stop, load, normalize, lookup,
-    get count(){ return list.length; },
-    get list(){ return list; },
+    say, stop, load, normalize,
+    get count(){ return count(); },
+    get list(){ return window.Announcer ? Announcer.list : []; },
     get live(){ return !!PROXY; },
     get volume(){ return volume; },
-    set volume(v){ volume = Math.min(1, Math.max(0, +v || 0)); }
+    set volume(v){ volume = Math.min(1, Math.max(0, +v || 0)); if (window.Announcer) Announcer.volume = volume; }
   };
 })();
 
@@ -345,7 +316,7 @@ function renderPill(){
 
 function renderChips(){
   const names = Engine.list.filter(c => /^name/.test(c.kind || ''));
-  const phrases = Engine.list.filter(c => !/^name/.test(c.kind || ''));
+  const phrases = Engine.list.filter(c => /^(line|prefix)/.test(c.kind || ''));
   $('namesCount').textContent = names.length ? '(' + names.length + ')' : '';
   $('namesEmpty').hidden = names.length > 0;
   $('names').innerHTML = names.map(c => '<button type="button" class="name" data-t="' + esc(c.text) + '">' + esc(c.text) + '</button>').join('');
@@ -394,7 +365,7 @@ async function announceText(text, opts){
   $('callBtn').disabled = false;
   if (res.ok){
     $('miss').hidden = true;
-    setBubble(t, res.source === 'cache' ? 'اتقال من بنك الأصوات' : 'اتولد دلوقتي', false);
+    setBubble(t, res.source === 'live' ? 'اتولد دلوقتي' : 'اتقال من بنك الأصوات', false);
     Q.unshift({text:t, at:Date.now(), ok:true, r:''});
   } else if (res.reason === 'playback'){
     /* المتصفح منع التشغيل — المقطع موجود، محتاج ضغطة تانية */
