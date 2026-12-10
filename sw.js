@@ -1,12 +1,16 @@
-/* المنادي v2 — service worker */
-const CACHE = 'mounadi-v2';
-const SHELL = ['./', './index.html', './manifest.json', './icon.svg', './bank-1.js', './bank-2.js'];
+/* المنادي v2 — service worker (بنك الأصوات المشترك مع الكاشير) */
+const CACHE = 'mounadi-v3';
+const BANK = 'https://fast-menuxpress.github.io/cafe-cashier-demo/bank/';
+const PARTS = ['seg-1','seg-2','seg-3','seg-4','num-1a','num-1b','num-2a','num-2b','num-3','num-4','num-5','num-6','num-7','num-8','name-1','name-2','name-3','name-4','name-5','name-6','name-7','name-8','line-1','line-2','line-3','line-4'];
+const SHELL = ['./', './index.html', './manifest.json', './icon.svg', './announcer.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
     const c = await caches.open(CACHE);
     await Promise.all(SHELL.map(u => c.add(new Request(u, {cache:'reload'})).catch(() => {})));
     self.skipWaiting();
+    /* مقاطع البنك بتتكاش بعد ما الصفحة تبقى جاهزة، مش في وش أول فتح */
+    for (const p of PARTS) { await c.add(new Request(BANK + p + '.js', {cache:'reload'})).catch(() => {}); }
   })());
 });
 
@@ -22,7 +26,8 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== location.origin) return;
+  const isBank = req.url.indexOf(BANK) === 0;
+  if (url.origin !== location.origin && !isBank) return;
 
   /* الصفحة نفسها: شبكة الأول عشان التحديثات تظهر، وكاش لو مفيش نت */
   if (req.mode === 'navigate' || /\/index\.html$/.test(url.pathname)) {
@@ -39,7 +44,7 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  /* المقاطع والأيقونات: كاش الأول */
+  /* مقاطع البنك والأيقونات: كاش الأول */
   e.respondWith((async () => {
     const hit = await caches.match(req);
     if (hit) return hit;
