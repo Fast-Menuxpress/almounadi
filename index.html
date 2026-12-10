@@ -281,8 +281,7 @@ const Engine = (() => {
     /* ↓↓↓ مكان التوليد المباشر بكرة — بيتغيّر هنا وبس ↓↓↓ */
     if (PROXY){
       try {
-        const r = await fetch(PROXY, {method:'POST', headers:{'Content-Type':'application/json','X-Mounadi-Key':'b4869322b81434c4f9243a8183906bd8'}, body: JSON.stringify({t: clean})});
-        if (r.ok){
+        const r = await fetch(PROXY, {method:'POST', headers:{'Content-Type':'application/json','X-Mounadi-Key':'b4869322b81434c4f9243a8183906bd8'}, body: JSON.stringify({t: clean})}).catch(() => ({ok:false, status:0}));        if (r.ok){
           const blob = await r.blob();
           const url = URL.createObjectURL(blob);
           busy = true;
@@ -290,10 +289,8 @@ const Engine = (() => {
           return {ok:true, source:'live', text:clean};
         }
         if (r.status === 429) return {ok:false, reason:'quota', text:clean};
-        return {ok:false, reason:'proxy', text:clean, status:r.status};
-      } catch (e){
-        return {ok:false, reason:'offline', text:clean};
-      }
+        return {ok:false, reason:(r.status === 0 ? 'offline' : 'proxy'), text:clean, status:r.status};      } catch (e){
+        return {ok:false, reason:'playback', text:clean};      }
     }
     /* ↑↑↑ */
     return {ok:false, reason:'miss', text:clean};
@@ -559,5 +556,32 @@ async function boot(){
 
 document.addEventListener('DOMContentLoaded', boot);
 </script>
-</body>
-</html>
+<script>
+/* تفعيل الصوت: المتصفح مايشغّلش صوت قبل لمسة واحدة من المستخدم.
+   الشاشة دي بتختفي أول ما حد يلمس الصفحة، وبعدها النطق شغال عادي. */
+(function () {
+  if (navigator.userActivation && navigator.userActivation.hasBeenActive) return;
+  function show() {
+    if (document.getElementById('audio-gate')) return;
+    var el = document.createElement('div');
+    el.id = 'audio-gate';
+    el.setAttribute('style', 'position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:rgba(8,12,20,.86);color:#fff;text-align:center;padding:24px;cursor:pointer;font-family:system-ui,-apple-system,Segoe UI,sans-serif');
+    el.innerHTML = '<div><div style="font-size:22px;font-weight:700;line-height:1.6">اضغط هنا مرة واحدة<br>لتشغيل الصوت</div><div style="font-size:15px;font-weight:400;opacity:.75;margin-top:10px">لازم لمسة واحدة بعد كل فتح للصفحة</div></div>';
+    document.body.appendChild(el);
+  }
+  function unlock() {
+    var el = document.getElementById('audio-gate');
+    if (el) el.remove();
+    document.removeEventListener('pointerdown', unlock, true);
+    document.removeEventListener('keydown', unlock, true);
+    document.removeEventListener('touchstart', unlock, true);
+  }
+  function init() {
+    show();
+    document.addEventListener('pointerdown', unlock, true);
+    document.addEventListener('keydown', unlock, true);
+    document.addEventListener('touchstart', unlock, true);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+</script></body></html>
