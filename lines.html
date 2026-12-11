@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>المنادي — بنك الجُمل</title>
+<style>
+  :root{
+    --bg:#0f1115; --card:#181b21; --card2:#1f232b; --line:#2a2f38;
+    --txt:#eceff4; --dim:#9aa3b0; --acc:#e0b070; --acc2:#7ac6a0; --new:#4c9d78;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);
+    font-family:"Segoe UI","Noto Naskh Arabic","Arial",system-ui,sans-serif;
+    -webkit-text-size-adjust:100%}
+  header{padding:18px 16px 10px;position:sticky;top:0;background:rgba(15,17,21,.96);
+    backdrop-filter:blur(6px);border-bottom:1px solid var(--line);z-index:5}
+  h1{margin:0 0 4px;font-size:19px;font-weight:700}
+  .sub{color:var(--dim);font-size:13px;line-height:1.6}
+  .bar{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  .chip{background:var(--card2);border:1px solid var(--line);color:var(--txt);
+    padding:7px 12px;border-radius:999px;font-size:13px;cursor:pointer}
+  .chip.on{background:var(--acc);border-color:var(--acc);color:#1a1206;font-weight:700}
+  input[type=search]{flex:1;min-width:140px;background:var(--card2);border:1px solid var(--line);
+    color:var(--txt);border-radius:10px;padding:9px 12px;font-size:14px;font-family:inherit}
+  main{padding:12px 12px 90px;max-width:820px;margin:0 auto}
+  section{background:var(--card);border:1px solid var(--line);border-radius:14px;
+    margin:0 0 12px;overflow:hidden}
+  .head{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--card2);
+    cursor:pointer;user-select:none}
+  .head h2{margin:0;font-size:15px;font-weight:700;flex:1}
+  .head .n{color:var(--dim);font-size:12px}
+  .head .all{background:transparent;border:1px solid var(--line);color:var(--acc);
+    border-radius:8px;padding:5px 10px;font-size:12px;font-family:inherit;cursor:pointer}
+  .row{display:flex;align-items:center;gap:10px;padding:11px 14px;border-top:1px solid var(--line)}
+  .row.hide{display:none}
+  .row.playing{background:#232a25}
+  .row .play{flex:0 0 38px;height:38px;border-radius:50%;border:none;background:var(--acc);
+    color:#1a1206;font-size:15px;cursor:pointer}
+  .row .t{flex:1;font-size:15px;line-height:1.55}
+  .row .meta{color:var(--dim);font-size:11px;white-space:nowrap}
+  .badge{background:var(--new);color:#04140d;font-size:10px;font-weight:700;
+    padding:2px 6px;border-radius:6px;margin-inline-start:6px}
+  .row.idle .play{background:var(--card2);color:var(--acc);border:1px solid var(--line)}
+  footer{position:fixed;inset-inline:0;bottom:0;background:rgba(15,17,21,.97);
+    border-top:1px solid var(--line);padding:10px 14px;display:flex;gap:10px;
+    align-items:center;font-size:13px;color:var(--dim)}
+  footer .now{flex:1;color:var(--txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  footer button{background:var(--card2);border:1px solid var(--line);color:var(--txt);
+    border-radius:8px;padding:7px 11px;font-size:12px;font-family:inherit;cursor:pointer}
+  footer button.on{background:var(--acc2);border-color:var(--acc2);color:#04140d;font-weight:700}
+</style>
+<script src="bank-lines-01.js"></script>
+<script src="bank-lines-02.js"></script>
+<script src="bank-lines-03.js"></script>
+<script src="bank-lines-04.js"></script>
+<script src="bank-lines-05.js"></script>
+<script src="bank-lines-06.js"></script>
+<script src="bank-lines-07.js"></script>
+<script src="bank-lines-08.js"></script>
+<script src="bank-lines-09.js"></script>
+<script src="bank-lines-10.js"></script>
+<script src="bank-lines-11.js"></script>
+<script src="bank-lines-12.js"></script>
+<script src="bank-lines-13.js"></script>
+<script src="bank-lines-14.js"></script>
+</head>
+<body>
+<header>
+  <h1>المنادي — بنك الجُمل (١٠٦)</h1>
+  <div class="sub">كل الجُمل بنفس الصوت ونفس الإعدادات. الـ٧٠ الجديدة معلَّمة «جديد».</div>
+  <div class="bar">
+    <button class="chip on" data-f="all">الكل <span id="cAll"></span></button>
+    <button class="chip" data-f="new">الجديد <span id="cNew"></span></button>
+    <button class="chip" data-f="old">القديم <span id="cOld"></span></button>
+    <input type="search" id="q" placeholder="دوّر على جملة…">
+  </div>
+</header>
+<main id="main"></main>
+<footer>
+  <div class="now" id="now">اضغط ▶ على أي جملة</div>
+  <button id="seq">تشغيل متصل</button>
+  <button id="stop">إيقاف</button>
+</footer>
+<script>
+const GROUPS=[["welcome","ترحيب"],["formal","خدمة رسمية"],["offer","عروض"],["thanks","شكر"],
+["farewell","وداع"],["closing","قبل القفل"],["wait","انتظار"],["counter","الكاونتر"],["playful","هزار"],
+["occasion_football","ماتش"],["occasion_result","نتيجة الماتش"],["occasion_ramadan","رمضان"],
+["occasion_eid","العيد"],["occasion_exams","امتحانات"],["occasion_weekend","ويك إند"],
+["occasion_morning","صباح"],["occasion_night","سهرة"]];
+const ALL=(window.LINEBANK||[]).slice().sort((a,b)=>parseInt(a.id.slice(1))-parseInt(b.id.slice(1)));
+let filter="all", q="", queue=[], qi=-1, seqOn=false, cur=null;
+const audio=new Audio();
+const main=document.getElementById("main"), nowEl=document.getElementById("now");
+document.getElementById("cAll").textContent=ALL.length;
+document.getElementById("cNew").textContent=ALL.filter(x=>x.new).length;
+document.getElementById("cOld").textContent=ALL.filter(x=>!x.new).length;
+
+function visible(c){ if(filter==="new"&&!c.new)return false;
+  if(filter==="old"&&c.new)return false;
+  if(q&&!c.text.includes(q)&&!c.id.includes(q))return false; return true; }
+
+function render(){
+  main.innerHTML="";
+  GROUPS.forEach(([g,label])=>{
+    const items=ALL.filter(c=>c.group===g);
+    if(!items.length)return;
+    const sec=document.createElement("section");
+    const shown=items.filter(visible);
+    sec.innerHTML=`<div class="head"><h2>${label}</h2>
+      <span class="n">${shown.length}/${items.length}</span>
+      <button class="all">شغّل المجموعة</button></div>`;
+    const head=sec.querySelector(".head");
+    head.addEventListener("click",e=>{
+      if(e.target.classList.contains("all"))return;
+      sec.classList.toggle("collapsed");
+      sec.querySelectorAll(".row").forEach(r=>r.style.display=
+        sec.classList.contains("collapsed")?"none":"");
+    });
+    sec.querySelector(".all").addEventListener("click",()=>{
+      playList(items.filter(visible).length?items.filter(visible):items);
+    });
+    items.forEach(c=>{
+      const row=document.createElement("div");
+      row.className="row idle"; row.dataset.id=c.id;
+      row.innerHTML=`<button class="play">▶</button>
+        <div class="t">${c.text}${c.new?'<span class="badge">جديد</span>':''}</div>
+        <div class="meta">${c.id} · ${c.dur.toFixed(1)}ث</div>`;
+      row.querySelector(".play").addEventListener("click",()=>playOne(c));
+      if(!visible(c))row.classList.add("hide");
+      sec.appendChild(row);
+    });
+    main.appendChild(sec);
+  });
+}
+
+function playOne(c){
+  seqOn=false; document.getElementById("seq").classList.remove("on");
+  queue=[]; qi=-1; start(c);
+}
+function start(c){
+  cur=c; audio.src=c.m4a; audio.play().catch(()=>{});
+  nowEl.textContent=c.text;
+  document.querySelectorAll(".row").forEach(r=>{
+    r.classList.toggle("playing",r.dataset.id===c.id);
+    r.classList.remove("idle");
+  });
+}
+function playList(list){
+  queue=list.slice(); qi=-1; seqOn=true;
+  document.getElementById("seq").classList.add("on"); next();
+}
+function next(){
+  qi++;
+  if(qi>=queue.length){seqOn=false;
+    document.getElementById("seq").classList.remove("on");return;}
+  start(queue[qi]);
+}
+audio.addEventListener("ended",()=>{ if(seqOn)next(); });
+document.getElementById("seq").addEventListener("click",e=>{
+  const list=ALL.filter(visible);
+  if(seqOn){seqOn=false;e.target.classList.remove("on");return;}
+  playList(list.length?list:ALL);
+});
+document.getElementById("stop").addEventListener("click",()=>{
+  seqOn=false;queue=[];qi=-1;audio.pause();audio.currentTime=0;
+  document.getElementById("seq").classList.remove("on");nowEl.textContent="اتوقف";
+});
+document.querySelectorAll(".chip").forEach(b=>b.addEventListener("click",()=>{
+  document.querySelectorAll(".chip").forEach(x=>x.classList.remove("on"));
+  b.classList.add("on"); filter=b.dataset.f; render();
+}));
+document.getElementById("q").addEventListener("input",e=>{q=e.target.value.trim();render();});
+if(ALL.length<106){document.getElementById('main').insertAdjacentHTML('afterbegin','<div style="color:#e0b070;font-size:13px;padding:8px 4px">اتحمّل '+ALL.length+' من 106 — في جزء لسه ما وصلش</div>');}
+render();
+</script>
+</body>
+</html>
