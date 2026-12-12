@@ -186,7 +186,8 @@ body.embed .miss{margin-top:10px}
 <div class="modal" id="mSet"><div class="box" id="setBox"></div></div>
 
 <script>window.MOUNADI_BANK_BASE="https://fast-menuxpress.github.io/cafe-cashier-demo/bank/";</script>
-<script src="https://fast-menuxpress.github.io/cafe-cashier-demo/bank/idx.js"></script>
+<script src="bank-idx.js"></script>
+<script src="line-idx.js"></script>
 <script src="announcer.js"></script>
 <script>
 "use strict";
@@ -228,7 +229,28 @@ const Engine = (() => {
     });
   }
 
-  function count(){ return window.Announcer ? Announcer.count : 0; }
+  const lineLoading = Object.create(null), lineLoaded = Object.create(null);
+  function playLine(text){
+    const meta = (window.LINEIDX && window.LINEIDX.lines || []).find(c => normalize(c.text) === normalize(text));
+    if (!meta) return Promise.resolve(null);
+    const load = lineLoaded[meta.part] ? Promise.resolve() : (lineLoading[meta.part] || (lineLoading[meta.part] = new Promise((resolve,reject) => {
+      const script = document.createElement('script'); script.src = meta.part; script.async = true;
+      script.onload = () => { lineLoaded[meta.part] = true; delete lineLoading[meta.part]; resolve(); };
+      script.onerror = () => { delete lineLoading[meta.part]; reject(new Error('تعذر تحميل مقطع الجملة')); };
+      document.head.appendChild(script);
+    })));
+    return load.then(() => {
+      const clip = (window.LINEBANK || []).find(c => c.id === meta.id);
+      if (!clip || !clip.m4a) throw new Error('المقطع غير موجود');
+      const a = new Audio(clip.m4a); a.volume = volume; audio = a;
+      return new Promise((resolve,reject) => {
+        a.addEventListener('ended', () => { if(audio===a) audio=null; resolve({ok:true,source:'cache',text:clip.text}); }, {once:true});
+        a.addEventListener('error', () => { if(audio===a) audio=null; reject(new Error('تعذر تشغيل مقطع الجملة')); }, {once:true});
+        const result = a.play(); if(result && result.catch) result.catch(reject);
+      });
+    });
+  }
+  function count(){ return (window.Announcer ? Announcer.count : 0) + (window.LINEIDX ? window.LINEIDX.count : 0); }
 
   /* الفهرس بيتحمّل مع الصفحة، والأجزاء (مقاطع/أرقام/أسماء) بتتحمّل في الخلفية */
   async function load(){
@@ -241,6 +263,10 @@ const Engine = (() => {
     const clean = String(text == null ? '' : text).trim();
     if (!clean) return {ok:false, reason:'empty', text:clean};
     if (busy) stop();
+    if (window.LINEIDX){
+      try { const lineResult = await playLine(clean); if (lineResult) return lineResult; }
+      catch(e){ return {ok:false, reason:'playback', text:clean}; }
+    }
     if (window.Announcer){
       busy = true;
       let res = null;
